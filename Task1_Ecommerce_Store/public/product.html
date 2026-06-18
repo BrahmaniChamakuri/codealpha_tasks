@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Product - MyStore</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+<nav>
+  <a class="logo" href="index.html">🛒 MyStore</a>
+  <div class="nav-links">
+    <a href="index.html">Home</a>
+    <a href="cart.html">Cart <span class="cart-count" id="cart-count">0</span></a>
+    <a href="login.html" id="auth-link">Login</a>
+    <span id="username-display" style="color:#aaa; display:none;"></span>
+    <button id="logout-btn" class="btn btn-outline" style="display:none; padding:4px 12px;" onclick="logout()">Logout</button>
+  </div>
+</nav>
+
+<div class="container">
+  <div id="product-detail">
+    <p style="color:#888;">Loading...</p>
+  </div>
+</div>
+
+<script src="app.js"></script>
+<script>
+  loadNav();
+  updateCartCount();
+
+  const id = new URLSearchParams(window.location.search).get('id');
+
+  fetch(`/api/products/${id}`)
+    .then(r => r.json())
+    .then(p => {
+      document.getElementById('product-detail').innerHTML = `
+        <div class="product-detail">
+          <img src="${p.image}" alt="${p.name}" />
+          <div>
+            <h1>${p.name}</h1>
+            <p class="price">₹${p.price}</p>
+            <p class="desc">${p.description}</p>
+            <p style="color:#888; margin-bottom:1rem;">In stock: ${p.stock}</p>
+            <button class="btn btn-primary" style="margin-right:1rem"
+              onclick="addToCart(${p.id}, '${p.name}', ${p.price}, '${p.image}')">
+              Add to Cart
+            </button>
+            <a href="index.html" class="btn btn-outline">Back to Shop</a>
+          </div>
+        </div>
+      `;
+    });
+</script>
+
+</body>
+</html>

@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Profile - SocialApp</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+<nav>
+  <a class="logo" href="index.html">📣 SocialApp</a>
+  <div class="nav-links">
+    <a href="index.html">Feed</a>
+    <a href="profile.html" id="profile-link" style="display:none;"></a>
+    <a href="login.html" id="auth-link">Login</a>
+    <button id="logout-btn" class="btn btn-outline" style="display:none; padding:4px 12px;" onclick="logout()">Logout</button>
+  </div>
+</nav>
+
+<div class="container">
+  <div id="profile-header"></div>
+
+  <!-- Edit Profile (own profile only) -->
+  <div id="edit-section" class="card" style="display:none;">
+    <p style="font-weight:600; margin-bottom:1rem;">Edit Profile</p>
+    <div class="form-group">
+      <label>Bio</label>
+      <textarea id="edit-bio" rows="2"></textarea>
+    </div>
+    <div class="form-group">
+      <label>Profile Photo</label>
+      <input type="file" id="edit-avatar" accept="image/*" />
+    </div>
+    <button class="btn btn-primary" onclick="saveProfile()">Save Changes</button>
+  </div>
+
+  <p style="font-weight:600; margin-bottom:0.8rem; margin-top:1rem;">Posts</p>
+  <div id="user-posts"></div>
+</div>
+
+<script src="app.js"></script>
+<script>
+  const profileId = new URLSearchParams(window.location.search).get('id');
+  let currentUser = null;
+
+  async function init() {
+    currentUser = await loadNav();
+
+    // If no id in URL, redirect to own profile
+    if (!profileId) {
+      if (currentUser.loggedIn) {
+        location.href = `profile.html?id=${currentUser.id}`;
+      } else {
+        location.href = 'login.html';
+      }
+      return;
+    }
+
+    loadProfile();
+    loadUserPosts();
+  }
+
+  async function loadProfile() {
+    const res = await fetch(`/api/users/${profileId}`);
+    const user = await res.json();
+    const isOwn = currentUser.loggedIn && currentUser.id == profileId;
+
+    document.getElementById('profile-header').innerHTML = `
+      <div class="profile-header">
+        ${user.avatar
+          ? `<div class="profile-avatar"><img src="${user.avatar}" /></div>`
+          : `<div class="profile-avatar">${user.username[0].toUpperCase()}</div>`}
+        <div class="profile-info">
+          <h2>@${user.username}</h2>
+          <p class="bio">${user.bio || 'No bio yet.'}</p>
+          <div class="profile-stats">
+            <span><strong>${user.followers}</strong> Followers</span>
+            <span><strong>${user.following}</strong> Following</span>
+          </div>
+          <div style="display:flex; gap:0.5rem;">
+            ${isOwn
+              ? `<button class="btn btn-outline" onclick="toggleEdit()">Edit Profile</button>`
+              : currentUser.loggedIn
+                ? `<button class="btn ${user.isFollowing ? 'btn-gray' : 'btn-primary'}" id="follow-btn" onclick="toggleFollow(${user.id})">
+                    ${user.isFollowing ? 'Unfollow' : 'Follow'}
+                  </button>`
+                : `<a href="login.html" class="btn btn-primary">Login to Follow</a>`
+            }
+          </div>
+        </div>
+      </div>
+    `;
+
+    if (isOwn) {
+      document.getElementById('edit-section').style.display = 'block';
+      document.getElementById('edit-bio').value = user.bio || '';
+    }
+  }
+
+  async function loadUserPosts() {
+    const res = await fetch(`/api/posts/user/${profileId}`);
+    const posts = await res.json();
+    const container = document.getElementById('user-posts');
+    const uid = currentUser && currentUser.loggedIn ? currentUser.id : 0;
+    if (posts.length === 0) {
+      container.innerHTML = '<p class="empty-msg">No posts yet.</p>';
+      return;
+    }
+    container.innerHTML = posts.map(p => buildPostCard(p, uid)).join('');
+  }
+
+  function toggleEdit() {
+    const sec = document.getElementById('edit-section');
+    sec.style.display = sec.style.display === 'none' ? 'block' : 'none';
+  }
+
+  async function saveProfile() {
+    const bio = document.getElementById('edit-bio').value;
+    const avatarFile = document.getElementById('edit-avatar').files[0];
+    const formData = new FormData();
+    formData.append('bio', bio);
+    if (avatarFile) formData.append('avatar', avatarFile);
+    const res = await fetch('/api/profile/update', { method: 'POST', body: formData });
+    if (res.ok) {
+      alert('Profile updated!');
+      location.reload();
+    }
+  }
+
+  async function toggleFollow(userId) {
+    const res = await fetch(`/api/users/${userId}/follow`, { method: 'POST' });
+    const data = await res.json();
+    const btn = document.getElementById('follow-btn');
+    if (data.following) {
+      btn.textContent = 'Unfollow';
+      btn.className = 'btn btn-gray';
+    } else {
+      btn.textContent = 'Follow';
+      btn.className = 'btn btn-primary';
+    }
+    loadProfile();
+  }
+
+  init();
+</script>
+
+</body>
+</html>

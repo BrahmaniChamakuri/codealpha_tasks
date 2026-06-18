@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>SocialApp - Home</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+<nav>
+  <a class="logo" href="index.html">📣 SocialApp</a>
+  <div class="nav-links">
+    <a href="index.html">Feed</a>
+    <a href="profile.html" id="profile-link" style="display:none;"></a>
+    <a href="login.html" id="auth-link">Login</a>
+    <button id="logout-btn" class="btn btn-outline" style="display:none; padding:4px 12px;" onclick="logout()">Logout</button>
+  </div>
+</nav>
+
+<div class="feed-hero">
+  <h1>📣 Welcome to SocialApp</h1>
+  <p>Share your thoughts, connect with people, make an impact</p>
+</div>
+<div class="container">
+
+  <!-- Post Composer -->
+  <div class="card composer" id="composer" style="display:none;">
+    <textarea id="post-content" rows="3" placeholder="What's on your mind?"></textarea>
+    <div class="composer-footer">
+      <label class="img-label">
+        📷 Add Photo
+        <input type="file" id="post-image" accept="image/*" style="display:none;" onchange="previewImage(this)" />
+      </label>
+      <button class="btn btn-primary" onclick="createPost()">Post</button>
+    </div>
+    <img id="image-preview" src="" style="display:none; max-height:200px; border-radius:8px; margin-top:0.5rem;" />
+  </div>
+
+  <div id="login-prompt" class="card" style="text-align:center; padding:1.5rem;">
+    <p style="margin-bottom:1rem; color:#555;">Join SocialApp to share your thoughts!</p>
+    <a href="login.html" class="btn btn-primary">Login / Register</a>
+  </div>
+
+  <div id="feed">
+    <p style="text-align:center; color:#888; padding:2rem;">Loading feed...</p>
+  </div>
+</div>
+
+<script src="app.js"></script>
+<script>
+  let currentUser = null;
+
+  async function init() {
+    currentUser = await loadNav();
+    if (currentUser.loggedIn) {
+      document.getElementById('composer').style.display = 'block';
+      document.getElementById('login-prompt').style.display = 'none';
+    }
+    loadFeed();
+  }
+
+  async function loadFeed() {
+    const res = await fetch('/api/posts');
+    const posts = await res.json();
+    const feed = document.getElementById('feed');
+    if (posts.length === 0) {
+      feed.innerHTML = '<p class="empty-msg">No posts yet. Be the first to post!</p>';
+      return;
+    }
+    const uid = currentUser && currentUser.loggedIn ? currentUser.id : 0;
+    feed.innerHTML = posts.map(p => buildPostCard(p, uid)).join('');
+  }
+
+  function previewImage(input) {
+    const preview = document.getElementById('image-preview');
+    if (input.files && input.files[0]) {
+      preview.src = URL.createObjectURL(input.files[0]);
+      preview.style.display = 'block';
+    }
+  }
+
+  async function createPost() {
+    const content = document.getElementById('post-content').value.trim();
+    if (!content) return alert('Please write something!');
+    const formData = new FormData();
+    formData.append('content', content);
+    const imageFile = document.getElementById('post-image').files[0];
+    if (imageFile) formData.append('image', imageFile);
+
+    const res = await fetch('/api/posts', { method: 'POST', body: formData });
+    if (res.ok) {
+      document.getElementById('post-content').value = '';
+      document.getElementById('post-image').value = '';
+      document.getElementById('image-preview').style.display = 'none';
+      loadFeed();
+    }
+  }
+
+  init();
+</script>
+
+</body>
+</html>

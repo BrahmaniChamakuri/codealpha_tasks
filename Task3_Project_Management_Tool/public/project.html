@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Project Board - ProjectTool</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+<nav>
+  <a class="logo" href="index.html">🚀 ProjectTool</a>
+  <div class="nav-links">
+    <a href="index.html">← Dashboard</a>
+    <span id="user-display" style="color:white; font-weight:600; display:none;"></span>
+    <a href="login.html" id="auth-link">Login</a>
+    <button id="logout-btn" class="btn btn-outline" style="display:none; padding:4px 14px; border-color:white; color:white;" onclick="logout()">Logout</button>
+  </div>
+</nav>
+
+<div class="container">
+  <div class="project-top" id="project-top">
+    <div><h2 id="proj-title">Loading...</h2><p id="proj-desc"></p></div>
+    <button class="btn btn-primary" onclick="openAddTask()">+ Add Task</button>
+  </div>
+
+  <!-- Members Bar -->
+  <div class="members-bar">
+    <span style="font-weight:700; font-size:0.88rem; color:#11998e;">👥 Members:</span>
+    <div id="members-list" style="display:flex; gap:0.5rem; flex-wrap:wrap;"></div>
+    <div class="add-member-form">
+      <input type="email" id="member-email" placeholder="Add by email..." />
+      <button class="btn btn-primary" style="padding:5px 16px;" onclick="addMember()">Add</button>
+    </div>
+  </div>
+
+  <!-- Kanban Board -->
+  <div class="board">
+    <div class="column col-todo">
+      <div class="column-header">
+        <h3>📋 To Do</h3>
+        <span class="col-count" id="count-todo">0</span>
+      </div>
+      <div id="col-todo"></div>
+    </div>
+    <div class="column col-inprogress">
+      <div class="column-header">
+        <h3>⚡ In Progress</h3>
+        <span class="col-count" id="count-inprogress">0</span>
+      </div>
+      <div id="col-inprogress"></div>
+    </div>
+    <div class="column col-done">
+      <div class="column-header">
+        <h3>✅ Done</h3>
+        <span class="col-count" id="count-done">0</span>
+      </div>
+      <div id="col-done"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ADD TASK MODAL -->
+<div class="modal-overlay" id="add-task-modal">
+  <div class="modal">
+    <h3>➕ Add New Task</h3>
+    <div class="form-group">
+      <label>Task Title</label>
+      <input type="text" id="task-title" placeholder="What needs to be done?" />
+    </div>
+    <div class="form-group">
+      <label>Description</label>
+      <textarea id="task-desc" rows="2" placeholder="More details..."></textarea>
+    </div>
+    <div class="form-group">
+      <label>Priority</label>
+      <select id="task-priority">
+        <option value="low">🟢 Low</option>
+        <option value="medium" selected>🟡 Medium</option>
+        <option value="high">🔴 High</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Assign To</label>
+      <select id="task-assign">
+        <option value="">Unassigned</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Due Date</label>
+      <input type="date" id="task-due" />
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-gray" onclick="closeModal('add-task-modal')">Cancel</button>
+      <button class="btn btn-primary" onclick="createTask()">Create Task</button>
+    </div>
+  </div>
+</div>
+
+<!-- VIEW TASK MODAL -->
+<div class="modal-overlay" id="view-task-modal">
+  <div class="modal">
+    <h3 id="view-task-title"></h3>
+    <p id="view-task-desc" style="color:#888; font-size:0.9rem; margin-bottom:1rem;"></p>
+    <div style="display:flex; gap:0.6rem; flex-wrap:wrap; margin-bottom:1rem;">
+      <span id="view-task-priority" class="priority-badge"></span>
+      <span id="view-task-assignee" class="assignee"></span>
+      <span id="view-task-due" class="due-date"></span>
+    </div>
+    <div style="margin-bottom:1rem;">
+      <label style="font-size:0.82rem; font-weight:700; color:#888; text-transform:uppercase; letter-spacing:0.5px;">Move To</label>
+      <div style="display:flex; gap:0.5rem; margin-top:0.5rem;">
+        <button class="btn btn-gray" style="font-size:0.8rem; padding:5px 14px;" onclick="moveTask('todo')">📋 To Do</button>
+        <button class="btn btn-gray" style="font-size:0.8rem; padding:5px 14px;" onclick="moveTask('inprogress')">⚡ In Progress</button>
+        <button class="btn btn-gray" style="font-size:0.8rem; padding:5px 14px;" onclick="moveTask('done')">✅ Done</button>
+      </div>
+    </div>
+    <div>
+      <label style="font-size:0.82rem; font-weight:700; color:#888; text-transform:uppercase; letter-spacing:0.5px; display:block; margin-bottom:0.6rem;">💬 Comments</label>
+      <div id="view-task-comments"></div>
+      <div class="comment-input-row">
+        <input type="text" id="new-comment" placeholder="Write a comment..." onkeydown="if(event.key==='Enter') addComment()" />
+        <button class="btn btn-primary" style="padding:5px 16px;" onclick="addComment()">Post</button>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-danger" onclick="deleteTask()">Delete Task</button>
+      <button class="btn btn-gray" onclick="closeModal('view-task-modal')">Close</button>
+    </div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+<script>
+  const projectId = new URLSearchParams(window.location.search).get('id');
+  let currentUser = null;
+  let activeTaskId = null;
+  let members = [];
+
+  async function init() {
+    currentUser = await loadNav();
+    if (!projectId) { location.href = 'index.html'; return; }
+    loadProject();
+    loadMembers();
+    loadTasks();
+  }
+
+  async function loadProject() {
+    const res = await fetch(`/api/projects/${projectId}`);
+    const p = await res.json();
+    document.getElementById('proj-title').textContent = '📁 ' + p.name;
+    document.getElementById('proj-desc').textContent = p.description || '';
+    document.title = p.name + ' - ProjectTool';
+  }
+
+  async function loadMembers() {
+    const res = await fetch(`/api/projects/${projectId}/members`);
+    members = await res.json();
+    document.getElementById('members-list').innerHTML = members.map(m =>
+      `<span class="member-chip">👤 ${escapeHtml(m.username)}</span>`
+    ).join('');
+    const select = document.getElementById('task-assign');
+    select.innerHTML = '<option value="">Unassigned</option>' + members.map(m =>
+      `<option value="${m.id}">${m.username}</option>`
+    ).join('');
+  }
+
+  async function addMember() {
+    const email = document.getElementById('member-email').value.trim();
+    if (!email) return;
+    const res = await fetch(`/api/projects/${projectId}/members`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email })
+    });
+    const data = await res.json();
+    if (res.ok) {
+      document.getElementById('member-email').value = '';
+      loadMembers();
+    } else {
+      alert(data.error);
+    }
+  }
+
+  async function loadTasks() {
+    const res = await fetch(`/api/projects/${projectId}/tasks`);
+    const tasks = await res.json();
+
+    const cols = { todo: [], inprogress: [], done: [] };
+    tasks.forEach(t => { if (cols[t.status]) cols[t.status].push(t); });
+
+    ['todo', 'inprogress', 'done'].forEach(status => {
+      const col = document.getElementById('col-' + status);
+      const count = document.getElementById('count-' + status);
+      count.textContent = cols[status].length;
+      if (cols[status].length === 0) {
+        col.innerHTML = '<p class="empty-col">No tasks here</p>';
+        return;
+      }
+      col.innerHTML = cols[status].map(t => `
+        <div class="task-card" onclick="openTask(${t.id})">
+          <h4>${escapeHtml(t.title)}</h4>
+          ${t.description ? `<p class="task-desc">${escapeHtml(t.description)}</p>` : ''}
+          <div class="task-footer">
+            <span class="priority-badge priority-${t.priority}">${t.priority.toUpperCase()}</span>
+            ${t.assigned_username ? `<span class="assignee">👤 ${t.assigned_username}</span>` : ''}
+            ${t.due_date ? `<span class="due-date">📅 ${t.due_date}</span>` : ''}
+          </div>
+        </div>
+      `).join('');
+    });
+  }
+
+  function openAddTask() {
+    if (!currentUser.loggedIn) { location.href = 'login.html'; return; }
+    document.getElementById('add-task-modal').classList.add('open');
+  }
+
+  async function createTask() {
+    const title = document.getElementById('task-title').value.trim();
+    const description = document.getElementById('task-desc').value.trim();
+    const priority = document.getElementById('task-priority').value;
+    const assigned_to = document.getElementById('task-assign').value || null;
+    const due_date = document.getElementById('task-due').value;
+    if (!title) return alert('Please enter a task title');
+    const res = await fetch(`/api/projects/${projectId}/tasks`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title, description, priority, assigned_to, due_date })
+    });
+    if (res.ok) {
+      closeModal('add-task-modal');
+      document.getElementById('task-title').value = '';
+      document.getElementById('task-desc').value = '';
+      document.getElementById('task-due').value = '';
+      loadTasks();
+    }
+  }
+
+  async function openTask(taskId) {
+    activeTaskId = taskId;
+    const res = await fetch(`/api/projects/${projectId}/tasks`);
+    const tasks = await res.json();
+    const task = tasks.find(t => t.id === taskId);
+    if (!task) return;
+    document.getElementById('view-task-title').textContent = task.title;
+    document.getElementById('view-task-desc').textContent = task.description || 'No description';
+    document.getElementById('view-task-priority').textContent = task.priority.toUpperCase();
+    document.getElementById('view-task-priority').className = `priority-badge priority-${task.priority}`;
+    document.getElementById('view-task-assignee').textContent = task.assigned_username ? '👤 ' + task.assigned_username : 'Unassigned';
+    document.getElementById('view-task-due').textContent = task.due_date ? '📅 ' + task.due_date : '';
+    loadComments(taskId);
+    document.getElementById('view-task-modal').classList.add('open');
+  }
+
+  async function moveTask(newStatus) {
+    if (!activeTaskId) return;
+    await fetch(`/api/tasks/${activeTaskId}/status`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status: newStatus })
+    });
+    closeModal('view-task-modal');
+    loadTasks();
+  }
+
+  async function deleteTask() {
+    if (!activeTaskId || !confirm('Delete this task?')) return;
+    await fetch(`/api/tasks/${activeTaskId}`, { method: 'DELETE' });
+    closeModal('view-task-modal');
+    loadTasks();
+  }
+
+  async function loadComments(taskId) {
+    const res = await fetch(`/api/tasks/${taskId}/comments`);
+    const comments = await res.json();
+    const container = document.getElementById('view-task-comments');
+    if (comments.length === 0) {
+      container.innerHTML = '<p style="color:#ccc; font-size:0.85rem; margin-bottom:0.5rem;">No comments yet.</p>';
+      return;
+    }
+    container.innerHTML = comments.map(c => `
+      <div class="comment-item">
+        <div class="mini-avatar">${c.username[0].toUpperCase()}</div>
+        <div class="comment-bubble">
+          <span class="c-user">@${escapeHtml(c.username)}</span>
+          <p>${escapeHtml(c.content)}</p>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  async function addComment() {
+    const input = document.getElementById('new-comment');
+    const content = input.value.trim();
+    if (!content || !activeTaskId) return;
+    const res = await fetch(`/api/tasks/${activeTaskId}/comments`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ content })
+    });
+    if (res.status === 401) { location.href = 'login.html'; return; }
+    input.value = '';
+    loadComments(activeTaskId);
+  }
+
+  function closeModal(id) {
+    document.getElementById(id).classList.remove('open');
+    activeTaskId = null;
+  }
+
+  init();
+</script>
+</body>
+</html>

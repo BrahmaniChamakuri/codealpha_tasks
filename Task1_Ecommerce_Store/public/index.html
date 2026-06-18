@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>My Store</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+<nav>
+  <a class="logo" href="index.html">🛒 MyStore</a>
+  <div class="nav-links">
+    <a href="index.html">Home</a>
+    <a href="cart.html">Cart <span class="cart-count" id="cart-count">0</span></a>
+    <a href="login.html" id="auth-link">Login</a>
+    <span id="username-display" style="color:#aaa; display:none;"></span>
+    <button id="logout-btn" class="btn btn-outline" style="display:none; padding:4px 12px;" onclick="logout()">Logout</button>
+  </div>
+</nav>
+
+<div class="hero">
+  <h1>🛒 Welcome to MyStore</h1>
+  <p>Discover amazing products at unbeatable prices</p>
+</div>
+<div class="container">
+  <p class="page-title">All Products</p>
+  <div class="products-grid" id="products-grid">
+    <p style="color:#888;">Loading products...</p>
+  </div>
+</div>
+
+<script src="app.js"></script>
+<script>
+  loadNav();
+  updateCartCount();
+
+  fetch('/api/products')
+    .then(r => r.json())
+    .then(products => {
+      const grid = document.getElementById('products-grid');
+      if (products.length === 0) {
+        grid.innerHTML = '<p class="empty-msg">No products found.</p>';
+        return;
+      }
+      grid.innerHTML = products.map(p => `
+        <div class="product-card" onclick="location.href='product.html?id=${p.id}'">
+          <img src="${p.image}" alt="${p.name}" />
+          <div class="card-body">
+            <h3>${p.name}</h3>
+            <p class="desc">${p.description}</p>
+            <p class="price">₹${p.price}</p>
+            <button class="btn btn-primary" style="width:100%; margin-top:0.5rem"
+              onclick="event.stopPropagation(); addToCart(${p.id}, '${p.name}', ${p.price}, '${p.image}')">
+              Add to Cart
+            </button>
+          </div>
+        </div>
+      `).join('');
+    });
+</script>
+
+</body>
+</html>

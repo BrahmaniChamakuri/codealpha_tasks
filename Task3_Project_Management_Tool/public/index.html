@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>ProjectTool - Dashboard</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+<nav>
+  <a class="logo" href="index.html">🚀 ProjectTool</a>
+  <div class="nav-links">
+    <span id="user-display" style="color:white; font-weight:600; display:none;"></span>
+    <a href="login.html" id="auth-link">Login</a>
+    <button id="logout-btn" class="btn btn-outline" style="display:none; padding:4px 14px; border-color:white; color:white;" onclick="logout()">Logout</button>
+  </div>
+</nav>
+
+<div class="hero">
+  <h1>🚀 Your Projects</h1>
+  <p>Manage tasks, assign work, and ship faster together</p>
+</div>
+
+<div class="container">
+
+  <!-- Top bar -->
+  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
+    <p class="page-title" style="font-size:1.1rem; background:linear-gradient(135deg,#11998e,#38ef7d); -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text;">All Projects</p>
+    <button class="btn btn-primary" onclick="toggleNewForm()">+ New Project</button>
+  </div>
+
+  <!-- New Project Form -->
+  <div class="new-project-form" id="new-project-form">
+    <h3>Create New Project</h3>
+    <div class="form-group">
+      <label>Project Name</label>
+      <input type="text" id="proj-name" placeholder="e.g. Website Redesign" />
+    </div>
+    <div class="form-group">
+      <label>Description</label>
+      <textarea id="proj-desc" rows="2" placeholder="What is this project about?"></textarea>
+    </div>
+    <div style="display:flex; gap:0.8rem;">
+      <button class="btn btn-primary" onclick="createProject()">Create Project</button>
+      <button class="btn btn-gray" onclick="toggleNewForm()">Cancel</button>
+    </div>
+  </div>
+
+  <!-- Login prompt -->
+  <div id="login-prompt" style="display:none; text-align:center; background:white; border-radius:20px; padding:3rem; box-shadow:0 5px 20px rgba(17,153,142,0.1);">
+    <p style="font-size:1.1rem; margin-bottom:1rem; color:#555;">Login to create and manage projects</p>
+    <a href="login.html" class="btn btn-primary">Login / Register</a>
+  </div>
+
+  <div class="projects-grid" id="projects-grid"></div>
+</div>
+
+<script src="app.js"></script>
+<script>
+  let currentUser = null;
+
+  async function init() {
+    currentUser = await loadNav();
+    if (!currentUser.loggedIn) {
+      document.getElementById('login-prompt').style.display = 'block';
+      document.getElementById('projects-grid').style.display = 'none';
+      return;
+    }
+    loadProjects();
+  }
+
+  async function loadProjects() {
+    const res = await fetch('/api/projects');
+    const projects = await res.json();
+    const grid = document.getElementById('projects-grid');
+    if (projects.length === 0) {
+      grid.innerHTML = `<div style="grid-column:1/-1; text-align:center; color:#aaa; padding:3rem;">No projects yet. Create your first one!</div>`;
+      return;
+    }
+    grid.innerHTML = projects.map(p => `
+      <div class="project-card" onclick="location.href='project.html?id=${p.id}'">
+        <h3>📁 ${escapeHtml(p.name)}</h3>
+        <p>${escapeHtml(p.description) || 'No description'}</p>
+        <div class="project-meta">
+          <span class="meta-badge">👤 ${escapeHtml(p.owner_name)}</span>
+          <span class="meta-badge">✅ ${p.task_count} tasks</span>
+          <span class="meta-badge">👥 ${p.member_count} members</span>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  function toggleNewForm() {
+    const form = document.getElementById('new-project-form');
+    form.style.display = form.style.display === 'block' ? 'none' : 'block';
+  }
+
+  async function createProject() {
+    const name = document.getElementById('proj-name').value.trim();
+    const description = document.getElementById('proj-desc').value.trim();
+    if (!name) return alert('Please enter a project name');
+    const res = await fetch('/api/projects', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, description })
+    });
+    const data = await res.json();
+    if (res.ok) {
+      location.href = `project.html?id=${data.id}`;
+    } else {
+      alert(data.error);
+    }
+  }
+
+  init();
+</script>
+</body>
+</html>

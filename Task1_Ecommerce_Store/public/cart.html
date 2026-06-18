@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Cart - MyStore</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+<nav>
+  <a class="logo" href="index.html">🛒 MyStore</a>
+  <div class="nav-links">
+    <a href="index.html">Home</a>
+    <a href="cart.html">Cart <span class="cart-count" id="cart-count">0</span></a>
+    <a href="login.html" id="auth-link">Login</a>
+    <span id="username-display" style="color:#aaa; display:none;"></span>
+    <button id="logout-btn" class="btn btn-outline" style="display:none; padding:4px 12px;" onclick="logout()">Logout</button>
+  </div>
+</nav>
+
+<div class="container">
+  <p class="page-title">Your Cart</p>
+  <div id="cart-container"></div>
+  <div id="cart-summary"></div>
+</div>
+
+<script src="app.js"></script>
+<script>
+  loadNav();
+  renderCart();
+
+  function renderCart() {
+    const cart = getCart();
+    const container = document.getElementById('cart-container');
+    const summary = document.getElementById('cart-summary');
+
+    if (cart.length === 0) {
+      container.innerHTML = '<p class="empty-msg">Your cart is empty. <a href="index.html">Shop now</a></p>';
+      summary.innerHTML = '';
+      return;
+    }
+
+    container.innerHTML = cart.map((item, i) => `
+      <div class="cart-item">
+        <img src="${item.image}" alt="${item.name}" />
+        <div class="item-info">
+          <h4>${item.name}</h4>
+          <p class="item-price">₹${item.price} each</p>
+        </div>
+        <div style="display:flex; align-items:center; gap:8px;">
+          <button class="qty-btn" onclick="changeQty(${i}, -1)">−</button>
+          <span>${item.qty}</span>
+          <button class="qty-btn" onclick="changeQty(${i}, 1)">+</button>
+        </div>
+        <div style="min-width:80px; text-align:right; font-weight:bold;">₹${item.price * item.qty}</div>
+        <button class="btn btn-outline" style="padding:4px 10px;" onclick="removeItem(${i})">✕</button>
+      </div>
+    `).join('');
+
+    const total = cart.reduce((sum, item) => sum + item.price * item.qty, 0);
+    summary.innerHTML = `
+      <div class="cart-summary">
+        <p class="total">Total: ₹${total}</p>
+        <button class="btn btn-primary" onclick="placeOrder()">Place Order</button>
+      </div>
+    `;
+    updateCartCount();
+  }
+
+  function changeQty(index, delta) {
+    let cart = getCart();
+    cart[index].qty += delta;
+    if (cart[index].qty <= 0) cart.splice(index, 1);
+    saveCart(cart);
+    renderCart();
+  }
+
+  function removeItem(index) {
+    let cart = getCart();
+    cart.splice(index, 1);
+    saveCart(cart);
+    renderCart();
+  }
+
+  async function placeOrder() {
+    const cart = getCart();
+    if (cart.length === 0) return;
+    const total = cart.reduce((sum, item) => sum + item.price * item.qty, 0);
+
+    const res = await fetch('/api/orders', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ items: cart, total })
+    });
+
+    const data = await res.json();
+    if (res.ok) {
+      saveCart([]);
+      alert('✅ Order placed successfully!');
+      location.href = 'index.html';
+    } else {
+      alert('❌ ' + data.error);
+      if (data.error.includes('login')) location.href = 'login.html';
+    }
+  }
+</script>
+
+</body>
+</html>
